@@ -27,9 +27,10 @@ type Provider struct {
 
 // Ensure Provider implements interfaces
 var (
-	_ provider.MusicProvider    = (*Provider)(nil)
-	_ provider.ISRCResolver     = (*Provider)(nil)
-	_ provider.MediaDownloader  = (*Provider)(nil)
+	_ provider.MusicProvider       = (*Provider)(nil)
+	_ provider.ISRCResolver        = (*Provider)(nil)
+	_ provider.MediaDownloader     = (*Provider)(nil)
+	_ provider.StreamHealthChecker = (*Provider)(nil)
 )
 
 // New creates a new Deezer Provider
@@ -48,6 +49,10 @@ func New(opts ClientOptions) *Provider {
 
 func (p *Provider) ID() string {
 	return "dz"
+}
+
+func (p *Provider) IsStreamHealthy() bool {
+	return p.client.IsStreamHealthy()
 }
 
 func (p *Provider) Name() string {

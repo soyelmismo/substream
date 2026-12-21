@@ -295,7 +295,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 
 	// 2b. Quality Upgrade / Provider Availability Check via track_sources
 	if c.dbc != nil && c.providers != nil {
-		if bestSource, _ := db.GetBestStreamableSource(c.dbc.DB, id.String(), c.providers.IsAudioEnabled); bestSource != nil && bestSource.URI != id.String() {
+		if bestSource, _ := db.GetBestStreamableSource(c.dbc.DB, id.String(), c.providers.IsStreamHealthy); bestSource != nil && bestSource.URI != id.String() {
 			if altID, err := specid.New(bestSource.URI); err == nil {
 				if altProv := c.getProvider(altID.Provider()); altProv != nil {
 					log.Printf("[STREAM] ⚡ Auto-upgrade/redirect: %s -> %s (Quality Tier: %d)",
@@ -353,7 +353,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 							url = fbURL
 						}
 					}
-					if url == "" && c.providers.IsAudioEnabled("qb") && fallbackProvID != "qb" {
+					if url == "" && c.providers.IsStreamHealthy("qb") && fallbackProvID != "qb" {
 						if qbProv, err := c.providers.Get("qb"); err == nil && qbProv != nil {
 							if matcher, ok := qbProv.(interface {
 								MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -364,7 +364,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 							}
 						}
 					}
-					if url == "" && c.providers.IsAudioEnabled("td") && fallbackProvID != "td" {
+					if url == "" && c.providers.IsStreamHealthy("td") && fallbackProvID != "td" {
 						if tdProv, err := c.providers.Get("td"); err == nil && tdProv != nil {
 							if matcher, ok := tdProv.(interface {
 								MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -375,7 +375,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 							}
 						}
 					}
-					if url == "" && c.providers.IsAudioEnabled("dz") && fallbackProvID != "dz" {
+					if url == "" && c.providers.IsStreamHealthy("dz") && fallbackProvID != "dz" {
 						if dzProv, err := c.providers.Get("dz"); err == nil && dzProv != nil {
 							if matcher, ok := dzProv.(interface {
 								MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -386,7 +386,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 							}
 						}
 					}
-					if url == "" && c.providers.IsAudioEnabled("sp") && fallbackProvID != "sp" {
+					if url == "" && c.providers.IsStreamHealthy("sp") && fallbackProvID != "sp" {
 						if spProv, err := c.providers.Get("sp"); err == nil && spProv != nil {
 							if matcher, ok := spProv.(interface {
 								MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -397,7 +397,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 							}
 						}
 					}
-					if url == "" && c.providers.IsAudioEnabled("yt") && fallbackProvID != "yt" {
+					if url == "" && c.providers.IsStreamHealthy("yt") && fallbackProvID != "yt" {
 						if ytProv, err := c.providers.Get("yt"); err == nil && ytProv != nil {
 							if matcher, ok := ytProv.(interface {
 								MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -475,7 +475,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	needsFallback := urlErr != nil || url == "" || isSamplePreview
 
 	var lastResortAlt *db.TrackSource
-	hasLosslessProviders := c.providers != nil && (c.providers.IsAudioEnabled("td") || c.providers.IsAudioEnabled("dz") || c.providers.IsAudioEnabled("qb"))
+	hasLosslessProviders := c.providers != nil && (c.providers.IsStreamHealthy("td") || c.providers.IsStreamHealthy("dz") || c.providers.IsStreamHealthy("qb"))
 
 	// 1. Rescuing via mapped track_sources in local DB (0 ms fast path)
 	if needsFallback && c.dbc != nil {
@@ -547,7 +547,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 2.5. Universal Fallback to Qobuz if stream still failed or missing (Priority: Hi-Res 24-bit / Lossless FLAC)
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("qb") && track != nil && id.Provider() != "qb" {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("qb") && track != nil && id.Provider() != "qb" {
 		if qbProv, err := c.providers.Get("qb"); err == nil && qbProv != nil {
 			if matcher, ok := qbProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -588,7 +588,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 3. Universal Fallback to Tidal if stream still failed or missing (Priority: Hi-Res / Lossless FLAC)
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("td") && track != nil && id.Provider() != "td" {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("td") && track != nil && id.Provider() != "td" {
 		if tdProv, err := c.providers.Get("td"); err == nil && tdProv != nil {
 			if matcher, ok := tdProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -623,7 +623,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 4. Universal Fallback to Deezer if stream still failed or missing (Priority: Lossless FLAC)
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("dz") && track != nil && id.Provider() != "dz" {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("dz") && track != nil && id.Provider() != "dz" {
 		if dzProv, err := c.providers.Get("dz"); err == nil && dzProv != nil {
 			if matcher, ok := dzProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -658,7 +658,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 3b. Universal Fallback to Monochrome if stream still failed or missing (Lossless FLAC)
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("mc") && track != nil && id.Provider() != "mc" {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("mc") && track != nil && id.Provider() != "mc" {
 		if mcProv, err := c.providers.Get("mc"); err == nil && mcProv != nil {
 			if matcher, ok := mcProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -690,7 +690,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 4. Universal Fallback to Spotify if stream still failed or missing
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("sp") && track != nil && id.Provider() != "sp" {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("sp") && track != nil && id.Provider() != "sp" {
 		if spProv, err := c.providers.Get("sp"); err == nil && spProv != nil {
 			if matcher, ok := spProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -721,7 +721,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 4. Universal Fallback to YouTube Music if stream still failed or missing
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("yt") && track != nil {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("yt") && track != nil {
 		if ytProv, err := c.providers.Get("yt"); err == nil && ytProv != nil {
 			if matcher, ok := ytProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -749,7 +749,7 @@ func (c *Controller) prepareStream(ctx context.Context, r *http.Request, id *spe
 	}
 
 	// 5. Universal Fallback to SoundCloud if stream still failed or missing
-	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsAudioEnabled("sc") && track != nil {
+	if (urlErr != nil || url == "" || isSamplePreview) && c.providers != nil && c.providers.IsStreamHealthy("sc") && track != nil {
 		if scProv, err := c.providers.Get("sc"); err == nil && scProv != nil {
 			if matcher, ok := scProv.(interface {
 				MatchTrackByMetadata(ctx context.Context, artist, title string, expectedDuration int) (*spec.TrackChild, error)
@@ -1347,7 +1347,7 @@ func (c *Controller) enrichSnippetAlbum(ctx context.Context, a *spec.Album) {
 	}
 
 	// 1. Try to find the full album on Deezer
-	if c.providers != nil && c.providers.IsAudioEnabled("dz") {
+	if c.providers != nil && c.providers.IsStreamHealthy("dz") {
 		if dzProv, err := c.providers.Get("dz"); err == nil && dzProv != nil {
 			albums, _ := dzProv.SearchAlbums(ctx, albumQuery, 3, 0)
 			for _, dzAlb := range albums {
@@ -1364,7 +1364,7 @@ func (c *Controller) enrichSnippetAlbum(ctx context.Context, a *spec.Album) {
 	}
 
 	// 2. Try to find the full album on Tidal
-	if c.providers != nil && c.providers.IsAudioEnabled("td") {
+	if c.providers != nil && c.providers.IsStreamHealthy("td") {
 		if tdProv, err := c.providers.Get("td"); err == nil && tdProv != nil {
 			albums, _ := tdProv.SearchAlbums(ctx, albumQuery, 3, 0)
 			for _, tdAlb := range albums {

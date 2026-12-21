@@ -56,6 +56,12 @@ type SeedProvider interface {
 }
 
 // ISRCResolver is an optional interface implemented by providers that support resolving tracks by ISRC
+// StreamHealthChecker is an optional interface for providers that maintain a
+// stream circuit breaker or know in 0ms whether audio streaming is viable.
+type StreamHealthChecker interface {
+	IsStreamHealthy() bool
+}
+
 type ISRCResolver interface {
 	GetTrackByISRC(ctx context.Context, isrc string) (*spec.TrackChild, error)
 }

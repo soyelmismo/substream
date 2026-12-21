@@ -22,8 +22,9 @@ type Provider struct {
 
 // Ensure Provider implements provider.MusicProvider and provider.ISRCResolver
 var (
-	_ provider.MusicProvider = (*Provider)(nil)
-	_ provider.ISRCResolver  = (*Provider)(nil)
+	_ provider.MusicProvider       = (*Provider)(nil)
+	_ provider.ISRCResolver        = (*Provider)(nil)
+	_ provider.StreamHealthChecker = (*Provider)(nil)
 )
 
 // New creates a new Qobuz Provider
@@ -42,6 +43,10 @@ func New(opts ClientOptions) *Provider {
 
 func (p *Provider) ID() string {
 	return "qb"
+}
+
+func (p *Provider) IsStreamHealthy() bool {
+	return p.client.IsStreamHealthy()
 }
 
 func (p *Provider) Name() string {

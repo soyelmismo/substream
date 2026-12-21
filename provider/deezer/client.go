@@ -296,6 +296,30 @@ func (c *Client) SearchByISRC(ctx context.Context, isrc string) (*DeezerTrack, e
 	return &track, nil
 }
 
+// IsStreamHealthy returns false in 0ms when Deezer has no ARL accounts and the
+// configured mirror is absent or its health circuit breaker is open.
+func (c *Client) IsStreamHealthy() bool {
+	if c.pool != nil && c.pool.Count() > 0 {
+		return true
+	}
+	c.mu.RLock()
+	arl := c.arl
+	customURL := c.customURL
+	lastCheck := c.lastHealthCheck
+	mirrorHealthy := c.mirrorHealthy
+	c.mu.RUnlock()
+	if arl != "" {
+		return true
+	}
+	if customURL == "" {
+		return false
+	}
+	if !lastCheck.IsZero() && time.Since(lastCheck) < 5*time.Minute && !mirrorHealthy {
+		return false
+	}
+	return true
+}
+
 // isMirrorHealthy checks if the custom mirror is alive and has available accounts.
 // Caches results for 5 minutes to avoid polling latency.
 func (c *Client) isMirrorHealthy(ctx context.Context) bool {

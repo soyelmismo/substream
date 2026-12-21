@@ -36,7 +36,29 @@ type Client struct {
 	userAuthToken string
 	customURL     string
 	pool          *AccountPool
+	blockedUntil  time.Time
+	blockReason   string
 	mu            sync.RWMutex
+}
+
+// IsStreamHealthy returns false while Qobuz API is blocked (e.g. HTTP 403 WAF/IP block).
+func (c *Client) IsStreamHealthy() bool {
+	c.mu.RLock()
+	blockedUntil := c.blockedUntil
+	c.mu.RUnlock()
+	return blockedUntil.IsZero() || time.Now().After(blockedUntil)
+}
+
+func (c *Client) tripBlockCircuitBreaker(endpoint string, status int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := time.Now()
+	reason := fmt.Sprintf("HTTP %d on %s", status, endpoint)
+	if now.After(c.blockedUntil) {
+		log.Printf("[QOBUZ] ⚠️ %s (IP/WAF blocked). Circuit breaker open for 5m (skipping in 0ms).", reason)
+	}
+	c.blockedUntil = now.Add(5 * time.Minute)
+	c.blockReason = reason
 }
 
 // ClientOptions configures a Qobuz Client
@@ -215,6 +237,9 @@ func (c *Client) qobuzRequestSignature(endpoint string, params url.Values, ts st
 
 // doSignedRequest executes a signed GET request to Qobuz API
 func (c *Client) doSignedRequest(ctx context.Context, endpoint string, params url.Values, target interface{}) error {
+	if !c.IsStreamHealthy() {
+		return fmt.Errorf("qobuz circuit breaker open (HTTP 403 IP/WAF block)")
+	}
 	if params == nil {
 		params = url.Values{}
 	}
@@ -267,6 +292,9 @@ func (c *Client) doSignedRequest(ctx context.Context, endpoint string, params ur
 	}
 
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusForbidden {
+			c.tripBlockCircuitBreaker(endpoint, resp.StatusCode)
+		}
 		return fmt.Errorf("qobuz API %s status %d: %s", endpoint, resp.StatusCode, string(body))
 	}
 
@@ -484,6 +512,9 @@ func (c *Client) fetchStreamURLWithToken(ctx context.Context, trackID int64, for
 	}
 
 	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusForbidden {
+			c.tripBlockCircuitBreaker("track/getFileUrl", resp.StatusCode)
+		}
 		return "", fmt.Errorf("qobuz API track/getFileUrl status %d: %s", resp.StatusCode, string(bodyBytes))
 	}
 

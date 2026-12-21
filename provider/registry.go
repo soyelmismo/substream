@@ -129,6 +129,24 @@ func (r *Registry) ListStatus() []ProviderStatusInfo {
 	return res
 }
 
+// IsStreamHealthy returns true if audio streaming is enabled for the provider
+// and its stream circuit breaker (if implemented) is not currently open.
+func (r *Registry) IsStreamHealthy(id string) bool {
+	if !r.IsAudioEnabled(id) {
+		return false
+	}
+	r.mu.RLock()
+	p, ok := r.providers[id]
+	r.mu.RUnlock()
+	if !ok || p == nil {
+		return false
+	}
+	if hc, ok := p.(StreamHealthChecker); ok {
+		return hc.IsStreamHealthy()
+	}
+	return true
+}
+
 // Register adds or updates a provider. If no default is set, the first registered provider becomes default.
 func (r *Registry) Register(p MusicProvider) {
 	r.mu.Lock()
@@ -353,11 +371,17 @@ func (r *Registry) ResolveStreamByISRC(ctx context.Context, isrc string, quality
 			continue
 		}
 		if p, ok := r.providers[id]; ok && id != excludeProviderID {
+			if hc, ok := p.(StreamHealthChecker); ok && !hc.IsStreamHealthy() {
+				continue
+			}
 			providers = append(providers, p)
 		}
 	}
 	for id, p := range r.providers {
 		if id != excludeProviderID && r.IsAudioEnabled(id) {
+			if hc, ok := p.(StreamHealthChecker); ok && !hc.IsStreamHealthy() {
+				continue
+			}
 			found := false
 			for _, pid := range priorityOrder {
 				if id == pid {

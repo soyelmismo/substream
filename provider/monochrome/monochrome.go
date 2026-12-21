@@ -21,8 +21,9 @@ type Provider struct {
 }
 
 var (
-	_ provider.MusicProvider = (*Provider)(nil)
-	_ provider.ISRCResolver  = (*Provider)(nil)
+	_ provider.MusicProvider       = (*Provider)(nil)
+	_ provider.ISRCResolver        = (*Provider)(nil)
+	_ provider.StreamHealthChecker = (*Provider)(nil)
 )
 
 // New creates a new Monochrome provider
@@ -502,8 +503,16 @@ func (p *Provider) Search(ctx context.Context, query string, limit, offset int) 
 	}, nil
 }
 
-// GetStreamURL returns the direct lossless FLAC audio streaming URL
+// IsStreamHealthy reports whether Monochrome streaming is currently viable (circuit breaker closed).
+func (p *Provider) IsStreamHealthy() bool {
+	return p.client.IsStreamHealthy()
+}
+
+// GetStreamURL validates and returns the direct lossless FLAC audio streaming URL
 func (p *Provider) GetStreamURL(ctx context.Context, rawID string, quality string, clientIP string) (string, error) {
+	if _, err := p.client.CheckTrackStream(ctx, rawID); err != nil {
+		return "", err
+	}
 	return p.client.GetStreamURL(rawID), nil
 }
 
