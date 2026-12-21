@@ -18,61 +18,61 @@ import (
 // defaultInternetRadioStations defines the default internet radio stations
 var defaultInternetRadioStations = []*spec.InternetRadioStation{
 	{
-		ID:          &specid.ID{URI: "td:ir:1"},
+		ID:          &specid.ID{URI: "td-ir-1"},
 		Name:        "SomaFM Groove Salad",
 		StreamURL:   "http://ice1.somafm.com/groovesalad-128-mp3",
 		HomepageURL: "https://somafm.com/groovesalad/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:2"},
+		ID:          &specid.ID{URI: "td-ir-2"},
 		Name:        "SomaFM Drone Zone",
 		StreamURL:   "http://ice1.somafm.com/dronezone-128-mp3",
 		HomepageURL: "https://somafm.com/dronezone/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:3"},
+		ID:          &specid.ID{URI: "td-ir-3"},
 		Name:        "SomaFM Secret Agent",
 		StreamURL:   "http://ice1.somafm.com/secretagent-128-mp3",
 		HomepageURL: "https://somafm.com/secretagent/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:4"},
+		ID:          &specid.ID{URI: "td-ir-4"},
 		Name:        "SomaFM Beat Blender",
 		StreamURL:   "http://ice1.somafm.com/beatblender-128-mp3",
 		HomepageURL: "https://somafm.com/beatblender/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:5"},
+		ID:          &specid.ID{URI: "td-ir-5"},
 		Name:        "SomaFM Fluid",
 		StreamURL:   "http://ice1.somafm.com/fluid-128-mp3",
 		HomepageURL: "https://somafm.com/fluid/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:6"},
+		ID:          &specid.ID{URI: "td-ir-6"},
 		Name:        "Radio Paradise Main Mix",
 		StreamURL:   "http://stream.radioparadise.com/mp3-192",
 		HomepageURL: "https://radioparadise.com/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:7"},
+		ID:          &specid.ID{URI: "td-ir-7"},
 		Name:        "Radio Paradise Mellow Mix",
 		StreamURL:   "http://stream.radioparadise.com/mellow-192",
 		HomepageURL: "https://radioparadise.com/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:8"},
+		ID:          &specid.ID{URI: "td-ir-8"},
 		Name:        "Radio Paradise Rock Mix",
 		StreamURL:   "http://stream.radioparadise.com/rock-192",
 		HomepageURL: "https://radioparadise.com/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:9"},
+		ID:          &specid.ID{URI: "td-ir-9"},
 		Name:        "Zen Radio",
 		StreamURL:   "https://streamingp.shoutcast.com/ZenRadio",
 		HomepageURL: "https://zenradio.com/",
 	},
 	{
-		ID:          &specid.ID{URI: "td:ir:10"},
+		ID:          &specid.ID{URI: "td-ir-10"},
 		Name:        "Chillhop Music",
 		StreamURL:   "https://streams.fluxfm.de/chillhop/mp3-128",
 		HomepageURL: "https://chillhop.com/",
@@ -150,12 +150,12 @@ func fetchFreshGenreCounts(ctx context.Context, client *http.Client) map[string]
 			defer func() { <-sem }()
 
 			counts := fetchSingleGenreCount(ctx, client, id)
-			
+
 			// If API fails, provide reasonable defaults
 			if counts.songs == 0 && counts.albums == 0 {
 				counts = genreCount{songs: 100, albums: 20} // Default fallback
 			}
-			
+
 			mu.Lock()
 			result[id] = counts
 			mu.Unlock()

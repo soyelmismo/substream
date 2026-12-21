@@ -598,22 +598,12 @@ func (p *Provider) MatchTrackByMetadata(ctx context.Context, artist, title strin
 		return nil, fmt.Errorf("no tracks found on Spotify for %q", query)
 	}
 
-	// Select best candidate matching duration (within +- 5 seconds)
-	for _, t := range tracks {
-		if expectedDuration <= 0 {
-			return t, nil
-		}
-		diff := t.Duration - expectedDuration
-		if diff < 0 {
-			diff = -diff
-		}
-		if diff <= 5 {
-			log.Printf("[SPOTIFY] ✅ Matched track %q by %q with Spotify track %s (duration diff: %ds)", title, artist, t.ID.RawID(), diff)
-			return t, nil
-		}
+	bestTrack, bestScore := provider.MatchBestTrack(tracks, artist, title, expectedDuration)
+	if bestTrack == nil {
+		return nil, fmt.Errorf("no suitable Spotify match for %q by %q (best score %d)", title, artist, bestScore)
 	}
 
-	// If no exact duration match, return the top candidate
-	log.Printf("[SPOTIFY] ⚠️ Fallback to top Spotify result for %q by %q: %s", title, artist, tracks[0].ID.RawID())
-	return tracks[0], nil
+	log.Printf("[SPOTIFY] ✅ Matched track %q by %q with Spotify track %s (%q by %q, score %d)",
+		title, artist, bestTrack.ID.RawID(), bestTrack.Title, bestTrack.Artist, bestScore)
+	return bestTrack, nil
 }
