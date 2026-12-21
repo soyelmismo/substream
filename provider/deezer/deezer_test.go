@@ -212,4 +212,3 @@ func TestDeezerMatchTrackByMetadataSnippet(t *testing.T) {
 		t.Errorf("expected full duration (>60s), got %d", matched.Duration)
 	}
 }
-

@@ -2,14 +2,14 @@ package tidal
 
 // TidalTrack maps to hifi-api /info/ and /track/ responses
 type TidalTrack struct {
-	ID           int           `json:"id"`
-	Title        string        `json:"title"`
-	Duration     int           `json:"duration"`
-	TrackNumber  int           `json:"trackNumber"`
-	VolumeNumber int           `json:"volumeNumber"`
-	Explicit     bool          `json:"explicit"`
-	ISRC         string        `json:"isrc"`
-	AudioQuality string        `json:"audioQuality"`
+	ID            int           `json:"id"`
+	Title         string        `json:"title"`
+	Duration      int           `json:"duration"`
+	TrackNumber   int           `json:"trackNumber"`
+	VolumeNumber  int           `json:"volumeNumber"`
+	Explicit      bool          `json:"explicit"`
+	ISRC          string        `json:"isrc"`
+	AudioQuality  string        `json:"audioQuality"`
 	Artist        TidalArtist   `json:"artist"`
 	Artists       []TidalArtist `json:"artists"`
 	Album         TidalAlbumRef `json:"album"`

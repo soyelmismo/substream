@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 // MirrorState represents the health state of a mirror
@@ -240,7 +242,7 @@ func (mm *MirrorManager) BenchmarkMirrors() {
 				endpoint := mirror.URL + mirror.HealthEndpoint
 				req, _ := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 
-				client := &http.Client{Timeout: 3 * time.Second}
+				client := egressproxy.NewClient("td", 3*time.Second)
 				resp, err := client.Do(req)
 				cancel()
 
@@ -593,9 +595,7 @@ func (mm *MirrorManager) healthCheckLoop() {
 
 // runHealthChecks checks all mirrors
 func (mm *MirrorManager) runHealthChecks() {
-	client := &http.Client{
-		Timeout: mm.probeTimeout,
-	}
+	client := egressproxy.NewClient("td", mm.probeTimeout)
 
 	for _, m := range mm.mirrors {
 		state := m.GetState()

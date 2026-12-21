@@ -22,6 +22,7 @@ import (
 	"github.com/gorilla/sessions"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
+	"go.senan.xyz/gonic/internal/egressproxy"
 	"go.senan.xyz/gonic/listenbrainz"
 	"go.senan.xyz/gonic/provider/deezer"
 	"go.senan.xyz/gonic/provider/qobuz"
@@ -1593,6 +1594,7 @@ type ProviderViewModel struct {
 	TypeDescription string
 	MetadataEnabled bool
 	AudioEnabled    bool
+	ProxyEnabled    bool
 	AccountsCount   int
 	Details         []string
 }
@@ -1628,6 +1630,9 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		}
 		return true
 	}
+	isProxy := func(id string) bool {
+		return egressproxy.Default().IsEnabled(id)
+	}
 
 	// 1. Tidal
 	providerList = append(providerList, ProviderViewModel{
@@ -1637,6 +1642,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "Primary lossless provider with round-robin OAuth2 rotation",
 		MetadataEnabled: isMeta("td"),
 		AudioEnabled:    isAudio("td"),
+		ProxyEnabled:    isProxy("td"),
 		AccountsCount:   activeTidal,
 		Details:         tidalDetails,
 	})
@@ -1649,6 +1655,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "Universal fallback provider & official Topic studio catalog",
 		MetadataEnabled: isMeta("yt"),
 		AudioEnabled:    isAudio("yt"),
+		ProxyEnabled:    isProxy("yt"),
 		AccountsCount:   1,
 		Details: []string{
 			"Engine: yt-dlp (Python resident worker in RAM & CLI fallback)",
@@ -1665,6 +1672,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "Global metadata bridge with multi-provider fallback",
 		MetadataEnabled: isMeta("sp"),
 		AudioEnabled:    isAudio("sp"),
+		ProxyEnabled:    isProxy("sp"),
 		AccountsCount:   1,
 		Details: []string{
 			"Web Player API: Anonymous TOTP Client",
@@ -1698,6 +1706,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "Official subscriber accounts via user_auth_token with round-robin rotation & Studio Hi-Res FLAC streaming",
 		MetadataEnabled: isMeta("qb"),
 		AudioEnabled:    isAudio("qb"),
+		ProxyEnabled:    isProxy("qb"),
 		AccountsCount:   activeQobuz,
 		Details:         qobuzDetails,
 	})
@@ -1728,6 +1737,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "Official subscriber accounts via ARL with round-robin rotation & CD lossless FLAC streaming",
 		MetadataEnabled: isMeta("dz"),
 		AudioEnabled:    isAudio("dz"),
+		ProxyEnabled:    isProxy("dz"),
 		AccountsCount:   activeDeezer,
 		Details:         deezerDetails,
 	})
@@ -1740,6 +1750,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "High-definition audio mirror provider",
 		MetadataEnabled: isMeta("am"),
 		AudioEnabled:    isAudio("am"),
+		ProxyEnabled:    isProxy("am"),
 		AccountsCount:   1,
 		Details: []string{
 			"Mirror: https://amz.geeked.wtf",
@@ -1754,6 +1765,7 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		TypeDescription: "Independent artist platform, DJ sets, unreleased tracks & remixes",
 		MetadataEnabled: isMeta("sc"),
 		AudioEnabled:    isAudio("sc"),
+		ProxyEnabled:    isProxy("sc"),
 		AccountsCount:   1,
 		Details: []string{
 			"API: v2 Web Client with automatic client_id rotation",
@@ -1762,8 +1774,26 @@ func (c *Controller) ServeProviders(r *http.Request) *Response {
 		},
 	})
 
+	// 8. Monochrome
+	providerList = append(providerList, ProviderViewModel{
+		ID:              "mc",
+		Name:            "Monochrome",
+		Badge:           "Lossless FLAC Mirror",
+		TypeDescription: "Monochrome catalog & lossless mirror provider",
+		MetadataEnabled: isMeta("mc"),
+		AudioEnabled:    isAudio("mc"),
+		ProxyEnabled:    isProxy("mc"),
+		AccountsCount:   1,
+		Details: []string{
+			"Endpoint: Monochrome API / HiFi mirror",
+		},
+	})
+
+	egressList := egressproxy.Default().Proxies()
 	data := &templateData{
-		Providers: providerList,
+		Providers:          providerList,
+		EgressProxiesText:  strings.Join(egressList, "\n"),
+		EgressProxiesCount: len(egressList),
 	}
 
 	return &Response{
@@ -1778,10 +1808,10 @@ func (c *Controller) ServeToggleProviderDo(r *http.Request) *Response {
 	}
 
 	providerID := strings.TrimSpace(r.FormValue("provider_id"))
-	sector := strings.TrimSpace(r.FormValue("sector")) // "metadata" or "audio"
+	sector := strings.TrimSpace(r.FormValue("sector")) // "metadata", "audio", or "proxy"
 	enabledStr := strings.TrimSpace(r.FormValue("enabled"))
 
-	if providerID == "" || (sector != "metadata" && sector != "audio") {
+	if providerID == "" || (sector != "metadata" && sector != "audio" && sector != "proxy") {
 		return &Response{redirect: "/admin/providers", flashW: []string{"invalid provider or sector"}}
 	}
 
@@ -1797,7 +1827,16 @@ func (c *Controller) ServeToggleProviderDo(r *http.Request) *Response {
 		return &Response{redirect: "/admin/providers", flashW: []string{fmt.Sprintf("save error: %v", err)}}
 	}
 
-	if c.providers != nil {
+	if sector == "proxy" {
+		egressproxy.Default().SetEnabled(providerID, enabled)
+		if providerID == "qb" && enabled && c.providers != nil {
+			if p, err := c.providers.Get("qb"); err == nil && p != nil {
+				if qbProv, ok := p.(*qobuz.Provider); ok {
+					qbProv.ResetCircuitBreaker()
+				}
+			}
+		}
+	} else if c.providers != nil {
 		if sector == "metadata" {
 			c.providers.SetMetadataEnabled(providerID, enabled)
 		} else {
@@ -1814,6 +1853,37 @@ func (c *Controller) ServeToggleProviderDo(r *http.Request) *Response {
 	return &Response{
 		redirect: "/admin/providers",
 		flashN:   []string{fmt.Sprintf("Provider %s: %s successfully %s!", strings.ToUpper(providerID), sector, actionStr)},
+	}
+}
+
+func (c *Controller) ServeSaveEgressProxiesDo(r *http.Request) *Response {
+	if !validateCSRFToken(r) {
+		return &Response{redirect: "/admin/providers", flashW: []string{"invalid security token"}}
+	}
+
+	var parsed []string
+	var err error
+	if r.FormValue("reset_defaults") == "1" {
+		parsed = append([]string(nil), egressproxy.DefaultGluetunProxies...)
+	} else {
+		raw := r.FormValue("egress_proxies")
+		parsed, err = egressproxy.ParseProxyList(raw)
+		if err != nil {
+			return &Response{redirect: "/admin/providers", flashW: []string{fmt.Sprintf("proxy list error: %v", err)}}
+		}
+	}
+
+	if err := c.dbc.SetSetting(egressproxy.SettingKeyProxies, strings.Join(parsed, "\n")); err != nil {
+		return &Response{redirect: "/admin/providers", flashW: []string{fmt.Sprintf("save error: %v", err)}}
+	}
+	if err := egressproxy.Default().SetProxies(parsed); err != nil {
+		return &Response{redirect: "/admin/providers", flashW: []string{fmt.Sprintf("apply error: %v", err)}}
+	}
+
+	log.Printf("[AUDIT] Updated egress proxy pool (%d instance(s))", len(parsed))
+	return &Response{
+		redirect: "/admin/providers",
+		flashN:   []string{fmt.Sprintf("Pool de proxies actualizado (%d instancias activas).", len(parsed))},
 	}
 }
 
@@ -2393,5 +2463,3 @@ func (c *Controller) ServeQobuzRefreshAccountDo(r *http.Request) *Response {
 		flashN:   []string{fmt.Sprintf("Qobuz account %q successfully re-validated! (Plan: %s, Max: %s)", info.Username, info.SubscriptionType, info.HighestQuality)},
 	}
 }
-
-

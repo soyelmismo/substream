@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const (
@@ -46,7 +48,7 @@ type Client struct {
 // NewClient creates a new Spotify client
 func NewClient(opts ...ClientOptions) *Client {
 	c := &Client{
-		httpClient: &http.Client{Timeout: 20 * time.Second},
+		httpClient: egressproxy.NewClient("sp", 20*time.Second),
 		cookies:    make(map[string]string),
 	}
 	if len(opts) > 0 {
@@ -209,9 +211,9 @@ func (c *Client) ensureToken(ctx context.Context) (string, string, error) {
 	}
 
 	var res struct {
-		AccessToken              string  `json:"accessToken"`
+		AccessToken             string  `json:"accessToken"`
 		AccessTokenExpirationMs float64 `json:"accessTokenExpirationTimestampMs"`
-		ClientID                 string  `json:"clientId"`
+		ClientID                string  `json:"clientId"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
 		return "", "", fmt.Errorf("decode token response: %w", err)

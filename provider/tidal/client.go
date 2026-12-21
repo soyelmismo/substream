@@ -15,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 // streamCacheTTL es el tiempo de vida para el micro-caché de URLs de stream
@@ -286,9 +288,7 @@ func NewPool(urls []string, cfg PoolConfig) *Pool {
 	}
 
 	p := &Pool{
-		client: &http.Client{
-			Timeout: cfg.Timeout,
-		},
+		client:            egressproxy.NewClient("td", cfg.Timeout),
 		quality:           cfg.Quality,
 		userTokens:        allTokens,
 		tokenToAccountID:  make(map[string]int),

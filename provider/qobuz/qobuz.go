@@ -45,6 +45,13 @@ func (p *Provider) ID() string {
 	return "qb"
 }
 
+// ResetCircuitBreaker clears any active Qobuz WAF/403 circuit breaker.
+func (p *Provider) ResetCircuitBreaker() {
+	if p.client != nil {
+		p.client.ResetCircuitBreaker()
+	}
+}
+
 func (p *Provider) IsStreamHealthy() bool {
 	return p.client.IsStreamHealthy()
 }
@@ -480,5 +487,3 @@ func (p *Provider) MatchTrackByMetadata(ctx context.Context, artist, title strin
 	log.Printf("[QOBUZ] ✅ Matched track %q by %q with Qobuz track %s (score %d)", title, artist, bestTrack.ID.RawID(), bestScore)
 	return bestTrack, nil
 }
-
-

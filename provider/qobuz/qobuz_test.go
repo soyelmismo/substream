@@ -84,8 +84,6 @@ func TestLiveQobuzUserGet(t *testing.T) {
 	t.Logf("user/get response: %+v", res)
 }
 
-
-
 func TestLiveQobuzGetStreamURL(t *testing.T) {
 	tok := os.Getenv("QOBUZ_TOKEN")
 	appID := os.Getenv("SUBSTREAM_QOBUZ_APP_ID")
@@ -131,4 +129,3 @@ func TestQobuzMatchTrackByMetadataSweetTrip(t *testing.T) {
 		t.Errorf("expected title 'Conservation of Two', got %q", matched.Title)
 	}
 }
-

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const (
@@ -104,7 +105,7 @@ func NewClient(opts ClientOptions) *Client {
 	}
 
 	return &Client{
-		httpClient:    &http.Client{Timeout: timeout},
+		httpClient:    egressproxy.NewClient("dz", timeout),
 		baseURL:       strings.TrimRight(baseURL, "/"),
 		customURL:     strings.TrimRight(strings.TrimSpace(opts.CustomURL), "/"),
 		arl:           arl,
@@ -141,7 +142,6 @@ func (c *Client) SetCacheDir(dir string) {
 func (c *Client) Pool() *AccountPool {
 	return c.pool
 }
-
 
 func (c *Client) get(ctx context.Context, endpoint string, query url.Values, target interface{}) error {
 	u := fmt.Sprintf("%s/%s", c.baseURL, strings.TrimPrefix(endpoint, "/"))
@@ -353,7 +353,7 @@ func (c *Client) isMirrorHealthy(ctx context.Context) bool {
 	req.Header.Set("User-Agent", defaultUserAgent)
 
 	// Quick check with 3s timeout
-	checkClient := &http.Client{Timeout: 3 * time.Second}
+	checkClient := egressproxy.NewClient("dz", 3*time.Second)
 	resp, err := checkClient.Do(req)
 	if err != nil {
 		log.Printf("[DEEZER] ⚠️ Mirror %s health check failed (unreachable): %v", c.customURL, err)
@@ -694,6 +694,3 @@ func (c *Client) SetStreamFilter(spec string) error {
 	c.streamFilter = p
 	return nil
 }
-
-
-

@@ -178,5 +178,3 @@ func TestSpotifyLiveMetadata(t *testing.T) {
 		t.Logf("Lyrics fetched: synced=%v, lines=%d, lang=%s", lyrics.Synced, len(lyrics.Lines), lyrics.Lang)
 	}
 }
-
-

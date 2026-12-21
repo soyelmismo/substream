@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const defaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -33,7 +35,7 @@ func NewClient(opts ClientOptions) *Client {
 		timeout = 30 * time.Second
 	}
 	return &Client{
-		httpClient: &http.Client{Timeout: timeout},
+		httpClient: egressproxy.NewClient("am", timeout),
 		customURL:  strings.TrimRight(strings.TrimSpace(opts.CustomURL), "/"),
 	}
 }

@@ -167,4 +167,3 @@ func TestCoverURLResolution(t *testing.T) {
 		t.Errorf("expected api.deezer.com redirect URL for numeric ID, got: %s", uAlbum)
 	}
 }
-

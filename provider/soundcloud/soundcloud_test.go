@@ -150,4 +150,3 @@ func TestSoundCloudTrackStream(t *testing.T) {
 	streamURL, err := client.GetStreamURL(ctx, "2238515288")
 	t.Logf("GetStreamURL result: url=%s, err=%v", streamURL, err)
 }
-

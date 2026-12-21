@@ -2,23 +2,23 @@ package deezer
 
 // DeezerTrack represents a track in Deezer API
 type DeezerTrack struct {
-	ID            int64            `json:"id"`
-	Readable      bool             `json:"readable"`
-	Title         string           `json:"title"`
-	TitleShort    string           `json:"title_short"`
-	ISRC          string           `json:"isrc"`
-	Link          string           `json:"link"`
-	Duration      int              `json:"duration"`
-	TrackPosition int              `json:"track_position"`
-	DiskNumber    int              `json:"disk_number"`
-	Rank          int              `json:"rank"`
-	ReleaseDate   string           `json:"release_date"`
-	Explicit      bool             `json:"explicit_lyrics"`
-	Preview       string           `json:"preview"`
-	BPM           float64          `json:"bpm"`
-	Gain          float64          `json:"gain"`
-	Artist        DeezerArtistRef  `json:"artist"`
-	Album         DeezerAlbumRef   `json:"album"`
+	ID            int64             `json:"id"`
+	Readable      bool              `json:"readable"`
+	Title         string            `json:"title"`
+	TitleShort    string            `json:"title_short"`
+	ISRC          string            `json:"isrc"`
+	Link          string            `json:"link"`
+	Duration      int               `json:"duration"`
+	TrackPosition int               `json:"track_position"`
+	DiskNumber    int               `json:"disk_number"`
+	Rank          int               `json:"rank"`
+	ReleaseDate   string            `json:"release_date"`
+	Explicit      bool              `json:"explicit_lyrics"`
+	Preview       string            `json:"preview"`
+	BPM           float64           `json:"bpm"`
+	Gain          float64           `json:"gain"`
+	Artist        DeezerArtistRef   `json:"artist"`
+	Album         DeezerAlbumRef    `json:"album"`
 	Contributors  []DeezerArtistRef `json:"contributors"`
 }
 
@@ -175,4 +175,3 @@ type MediaGetURLResponse struct {
 		} `json:"media"`
 	} `json:"data"`
 }
-

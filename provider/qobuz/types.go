@@ -39,16 +39,16 @@ type QobuzTrack struct {
 
 // QobuzAlbum represents an album in Qobuz API responses
 type QobuzAlbum struct {
-	ID                  string      `json:"id"`
-	Title               string      `json:"title"`
-	Version             string      `json:"version"`
-	Duration            int         `json:"duration"`
-	TracksCount         int         `json:"tracks_count"`
-	MaximumBitDepth     int         `json:"maximum_bit_depth"`
-	MaximumSamplingRate float64     `json:"maximum_sampling_rate"`
-	Hires               bool        `json:"hires"`
-	HiresStreamable     bool        `json:"hires_streamable"`
-	ReleaseDateOriginal string      `json:"release_date_original"`
+	ID                  string  `json:"id"`
+	Title               string  `json:"title"`
+	Version             string  `json:"version"`
+	Duration            int     `json:"duration"`
+	TracksCount         int     `json:"tracks_count"`
+	MaximumBitDepth     int     `json:"maximum_bit_depth"`
+	MaximumSamplingRate float64 `json:"maximum_sampling_rate"`
+	Hires               bool    `json:"hires"`
+	HiresStreamable     bool    `json:"hires_streamable"`
+	ReleaseDateOriginal string  `json:"release_date_original"`
 	Image               struct {
 		Small     string `json:"small"`
 		Thumbnail string `json:"thumbnail"`
@@ -70,9 +70,9 @@ type QobuzAlbum struct {
 
 // QobuzArtist represents an artist in Qobuz API responses
 type QobuzArtist struct {
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	Image  struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Image struct {
 		Small string `json:"small"`
 		Large string `json:"large"`
 	} `json:"image"`
@@ -142,13 +142,13 @@ type QobuzUserGetResponse struct {
 		Description string      `json:"description"`
 		Label       string      `json:"label"`
 		Parameters  struct {
-			Label                    string `json:"label"`
-			ShortLabel               string `json:"short_label"`
-			LosslessStreaming        bool   `json:"lossless_streaming"`
-			HiresStreaming           bool   `json:"hires_streaming"`
-			LossyStreaming           bool   `json:"lossy_streaming"`
-			HiresPurchasesStreaming  bool   `json:"hires_purchases_streaming"`
-			IncludedFormatGroupIDs   []int  `json:"included_format_group_ids"`
+			Label                   string `json:"label"`
+			ShortLabel              string `json:"short_label"`
+			LosslessStreaming       bool   `json:"lossless_streaming"`
+			HiresStreaming          bool   `json:"hires_streaming"`
+			LossyStreaming          bool   `json:"lossy_streaming"`
+			HiresPurchasesStreaming bool   `json:"hires_purchases_streaming"`
+			IncludedFormatGroupIDs  []int  `json:"included_format_group_ids"`
 		} `json:"parameters"`
 	} `json:"credential"`
 	Subscription struct {
@@ -162,13 +162,12 @@ type QobuzUserGetResponse struct {
 
 // QobuzAccountInfo holds validated metadata about a subscriber account
 type QobuzAccountInfo struct {
-	UserID           string
-	Username         string
-	SubscriptionType string
-	HighestQuality   string
-	QualityTier      int
-	HiresStreaming   bool
+	UserID            string
+	Username          string
+	SubscriptionType  string
+	HighestQuality    string
+	QualityTier       int
+	HiresStreaming    bool
 	LosslessStreaming bool
-	RawResponse      *QobuzUserGetResponse
+	RawResponse       *QobuzUserGetResponse
 }
-

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const (
@@ -74,7 +76,7 @@ func RequestDeviceAuthorization(ctx context.Context) (*DeviceCodeResponse, error
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", DeviceAuthUserAgent)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := egressproxy.NewClient("td", 10*time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("device auth request failed: %w", err)
@@ -130,7 +132,7 @@ func PollForDeviceTokens(ctx context.Context, deviceCode string) (*TokenResponse
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", DeviceAuthUserAgent)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := egressproxy.NewClient("td", 10*time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -178,7 +180,7 @@ func RefreshAccessToken(ctx context.Context, refreshToken string) (*TokenRespons
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", DeviceAuthUserAgent)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := egressproxy.NewClient("td", 10*time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("refresh token request failed: %w", err)
@@ -221,7 +223,7 @@ func FetchAccountSubscription(ctx context.Context, userID, accessToken string) (
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("User-Agent", DeviceAuthUserAgent)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := egressproxy.NewClient("td", 10*time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return "PREMIUM", "HIGH", 50, err

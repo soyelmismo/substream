@@ -617,4 +617,3 @@ func (p *Provider) MatchTrackByMetadata(ctx context.Context, artist, title strin
 	log.Printf("[SPOTIFY] ⚠️ Fallback to top Spotify result for %q by %q: %s", title, artist, tracks[0].ID.RawID())
 	return tracks[0], nil
 }
-

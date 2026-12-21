@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"time"
 
+	"go.senan.xyz/gonic/internal/egressproxy"
 	"go.senan.xyz/gonic/internal/media/tagger"
 	"go.senan.xyz/gonic/provider"
 )
@@ -21,7 +22,7 @@ func (p *Provider) DownloadTrack(ctx context.Context, req provider.DownloadReque
 		return fmt.Errorf("ytmusic get stream url: %w", err)
 	}
 
-	httpClient := &http.Client{Timeout: 30 * time.Second}
+	httpClient := egressproxy.NewClient("yt", 30*time.Second)
 
 	// 1. Fetch audio stream from Google Video CDN
 	httpReq, err := http.NewRequestWithContext(ctx, "GET", streamURL, nil)
@@ -78,6 +79,9 @@ func (p *Provider) downloadViaYTDLPPipe(ctx context.Context, req provider.Downlo
 		"--no-playlist",
 		"--remote-components", "ejs:github",
 		"--js-runtimes", "node",
+	}
+	if p := egressproxy.Default().NextProxyFor("yt"); p != "" {
+		args = append(args, "--proxy", p)
 	}
 	p.client.activeAccountMu.RLock()
 	cookieFile := p.client.activeCookieFile

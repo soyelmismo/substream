@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"go.senan.xyz/gonic/internal/egressproxy"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/specid"
 )
@@ -25,6 +26,7 @@ type ProviderStatusInfo struct {
 	Name            string `json:"name"`
 	MetadataEnabled bool   `json:"metadata_enabled"`
 	AudioEnabled    bool   `json:"audio_enabled"`
+	ProxyEnabled    bool   `json:"proxy_enabled"`
 }
 
 // NewRegistry creates an empty provider registry.
@@ -66,6 +68,14 @@ func (r *Registry) SetAudioEnabled(id string, enabled bool) {
 	r.audioEnabled[id] = enabled
 }
 
+func (r *Registry) IsProxyEnabled(id string) bool {
+	return egressproxy.Default().IsEnabled(id)
+}
+
+func (r *Registry) SetProxyEnabled(id string, enabled bool) {
+	egressproxy.Default().SetEnabled(id, enabled)
+}
+
 // LoadDBSettings loads provider enabled/disabled settings from persistent DB
 func (r *Registry) LoadDBSettings(getter func(key, defaultVal string) string) {
 	r.mu.Lock()
@@ -105,6 +115,7 @@ func (r *Registry) ListStatus() []ProviderStatusInfo {
 				Name:            p.Name(),
 				MetadataEnabled: mEnabled,
 				AudioEnabled:    aEnabled,
+				ProxyEnabled:    egressproxy.Default().IsEnabled(id),
 			})
 		}
 	}

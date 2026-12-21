@@ -50,8 +50,8 @@ type Controller struct {
 	rateLimiter      *RateLimiter
 	providers        *provider.Registry
 
-	pendingOAuthMu   sync.Mutex
-	pendingOAuth     *tidal.DeviceCodeResponse
+	pendingOAuthMu sync.Mutex
+	pendingOAuth   *tidal.DeviceCodeResponse
 }
 
 func (c *Controller) SetProviders(p *provider.Registry) {
@@ -272,6 +272,7 @@ func New(dbc *db.DB, sessDB *gormstore.Store, proxy tidal.TidalProxy, resolvePro
 	// admin providers manager
 	c.Handle("/providers", adminChain(resp(c.ServeProviders)))
 	c.Handle("/providers_toggle_do", adminChain(resp(c.ServeToggleProviderDo)))
+	c.Handle("/egress_proxies_do", adminChain(resp(c.ServeSaveEgressProxiesDo)))
 
 	// admin cache
 	c.Handle("/clear_cache_do", adminChain(resp(c.ServeClearCacheDo)))
@@ -617,7 +618,9 @@ type templateData struct {
 	QobuzAccounts []*db.QobuzAccount
 
 	// providers
-	Providers []ProviderViewModel
+	Providers          []ProviderViewModel
+	EgressProxiesText  string
+	EgressProxiesCount int
 
 	// settings
 	AutoRegister bool

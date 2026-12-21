@@ -557,5 +557,3 @@ func (p *Provider) Close() {
 		p.worker.Stop()
 	}
 }
-
-

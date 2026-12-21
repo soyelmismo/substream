@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 var (
@@ -128,10 +129,10 @@ func ValidateARL(ctx context.Context, arl string) (*DeezerAccountInfo, error) {
 
 	setARLCookie(jar, getGWLightURL(), arl)
 
-	client := &http.Client{
+	client := egressproxy.WrapClient("dz", &http.Client{
 		Jar:     jar,
 		Timeout: 15 * time.Second,
-	}
+	})
 
 	u := fmt.Sprintf("%s?method=deezer.getUserData&input=3&api_version=1.0&api_token=", getGWLightURL())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -214,10 +215,10 @@ func NewAccountSession(acc *db.DeezerAccount) *AccountSession {
 
 	return &AccountSession{
 		Account: acc,
-		httpClient: &http.Client{
+		httpClient: egressproxy.WrapClient("dz", &http.Client{
 			Jar:     jar,
 			Timeout: 20 * time.Second,
-		},
+		}),
 	}
 }
 
@@ -637,5 +638,3 @@ func (p *AccountPool) HasLosslessAccount() bool {
 	}
 	return false
 }
-
-

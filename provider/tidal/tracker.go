@@ -3,12 +3,11 @@ package tidal
 import (
 	"encoding/json"
 	"log"
-	"net/http"
 	"strings"
 	"time"
 
-
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 type trackerJSON struct {
@@ -23,11 +22,11 @@ func (p *Pool) StartDiscovery(trackers []string, interval time.Duration, dbc *db
 	}
 
 	log.Printf("tidalproxy: starting discovery worker (trackers: %d, interval: %v)", len(trackers), interval)
-	
+
 	fetch := func() {
 		allURLs := make(map[string]bool)
 		for _, tURL := range trackers {
-			client := &http.Client{Timeout: 10 * time.Second}
+			client := egressproxy.NewClient("td", 10*time.Second)
 			resp, err := client.Get(tURL)
 			if err != nil {
 				log.Printf("tidalproxy: discovery fetch error (%s): %v", tURL, err)
@@ -74,7 +73,7 @@ func (p *Pool) StartDiscovery(trackers []string, interval time.Duration, dbc *db
 		// Reload pool from DB to include manual + new auto proxies
 		var dbProxies []db.ProxyInstance
 		dbc.Find(&dbProxies)
-		
+
 		urls := make([]string, len(dbProxies))
 		for i, dp := range dbProxies {
 			urls[i] = dp.URL

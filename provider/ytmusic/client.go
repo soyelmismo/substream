@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const (
@@ -42,19 +44,23 @@ for line in sys.stdin:
     if not line: continue
     parts = line.split()
     vid = parts[0]
-    cookie_file = parts[1] if len(parts) > 1 else ''
+    cookie_file = parts[1] if len(parts) > 1 and parts[1] != '-' else ''
+    proxy_url = parts[2] if len(parts) > 2 and parts[2] != '-' else ''
     
     url = ''
     if cookie_file:
         try:
-            ydl_auth = yt_dlp.YoutubeDL({
+            opts_auth = {
                 'quiet': True,
                 'no_warnings': True,
                 'format': '141/ba/b',
                 'cookiefile': cookie_file,
                 'remote_components': ['ejs:github'],
                 'js_runtimes': {'node': {}},
-            })
+            }
+            if proxy_url:
+                opts_auth['proxy'] = proxy_url
+            ydl_auth = yt_dlp.YoutubeDL(opts_auth)
             info = ydl_auth.extract_info(f'https://www.youtube.com/watch?v={vid}', download=False)
             url = info.get('url') or ''
         except Exception:
@@ -62,7 +68,18 @@ for line in sys.stdin:
             
     if not url:
         try:
-            info = ydl_free.extract_info(f'https://www.youtube.com/watch?v={vid}', download=False)
+            if proxy_url:
+                ydl_prox = yt_dlp.YoutubeDL({
+                    'quiet': True,
+                    'no_warnings': True,
+                    'format': 'ba/b',
+                    'remote_components': ['ejs:github'],
+                    'js_runtimes': {'node': {}},
+                    'proxy': proxy_url,
+                })
+                info = ydl_prox.extract_info(f'https://www.youtube.com/watch?v={vid}', download=False)
+            else:
+                info = ydl_free.extract_info(f'https://www.youtube.com/watch?v={vid}', download=False)
             url = info.get('url') or ''
         except Exception as e:
             print(f'ERR {e}', flush=True)
@@ -143,7 +160,7 @@ func isYouTubeBotWallError(err error) bool {
 // NewClient creates a new YouTube Music API client
 func NewClient() *Client {
 	c := &Client{
-		httpClient:  &http.Client{Timeout: 10 * time.Second},
+		httpClient:  egressproxy.NewClient("yt", 10*time.Second),
 		streamCache: make(map[string]cachedStream),
 		inFlight:    make(map[string]*inFlightCall),
 	}
@@ -977,12 +994,15 @@ func (c *Client) resolveViaWorker(videoID string) (string, error) {
 	cookieFile := c.activeCookieFile
 	c.activeAccountMu.RUnlock()
 
-	var input string
+	cookieArg := "-"
 	if cookieFile != "" {
-		input = fmt.Sprintf("%s %s\n", videoID, cookieFile)
-	} else {
-		input = fmt.Sprintf("%s\n", videoID)
+		cookieArg = cookieFile
 	}
+	proxyArg := "-"
+	if p := egressproxy.Default().NextProxyFor("yt"); p != "" {
+		proxyArg = p
+	}
+	input := fmt.Sprintf("%s %s %s\n", videoID, cookieArg, proxyArg)
 
 	if _, err := io.WriteString(c.workerStdin, input); err != nil {
 		if c.workerCmd != nil && c.workerCmd.Process != nil {
@@ -1049,6 +1069,10 @@ func (c *Client) resolveViaCLI(ctx context.Context, videoID string) (string, err
 		"--remote-components", "ejs:github",
 		"--js-runtimes", "node",
 	}
+	proxyURL := egressproxy.Default().NextProxyFor("yt")
+	if proxyURL != "" {
+		args = append(args, "--proxy", proxyURL)
+	}
 
 	if cookieFile != "" {
 		args = append(args, "--cookies", cookieFile, "-f", "141/ba/b")
@@ -1061,14 +1085,17 @@ func (c *Client) resolveViaCLI(ctx context.Context, videoID string) (string, err
 	out, err := cmd.Output()
 	if err != nil && cookieFile != "" {
 		// Silent instant fallback to free anonymous CLI extraction
-		cmdFree := exec.CommandContext(ctx, "yt-dlp",
+		freeArgs := []string{
 			"--no-warnings",
 			"--no-playlist",
 			"--remote-components", "ejs:github",
 			"--js-runtimes", "node",
-			"-f", "ba/b",
-			"-g", targetURL,
-		)
+		}
+		if proxyURL != "" {
+			freeArgs = append(freeArgs, "--proxy", proxyURL)
+		}
+		freeArgs = append(freeArgs, "-f", "ba/b", "-g", targetURL)
+		cmdFree := exec.CommandContext(ctx, "yt-dlp", freeArgs...)
 		out, err = cmdFree.Output()
 	}
 	if err != nil {
@@ -1914,5 +1941,3 @@ func (c *Client) GetArtist(ctx context.Context, nameOrID string) (*YTArtistDetai
 
 	return detail, nil
 }
-
-

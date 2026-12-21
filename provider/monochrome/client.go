@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const DefaultBaseURL = "https://tracks.monochrome.st"
@@ -38,13 +40,9 @@ func NewClient(opts ...ClientOptions) *Client {
 	}
 
 	return &Client{
-		baseURL: baseURL,
-		httpClient: &http.Client{
-			Timeout: 20 * time.Second,
-		},
-		streamCheckClient: &http.Client{
-			Timeout: 4 * time.Second,
-		},
+		baseURL:           baseURL,
+		httpClient:        egressproxy.NewClient("mc", 20*time.Second),
+		streamCheckClient: egressproxy.NewClient("mc", 4*time.Second),
 	}
 }
 

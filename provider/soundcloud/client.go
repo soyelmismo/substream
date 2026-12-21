@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const (
@@ -23,7 +25,7 @@ const (
 )
 
 var (
-	scriptSrcRegex = regexp.MustCompile(`src="(https://[^"]+\.js)"`)
+	scriptSrcRegex  = regexp.MustCompile(`src="(https://[^"]+\.js)"`)
 	clientIDRegexes = []*regexp.Regexp{
 		regexp.MustCompile(`client_id[:=]"([a-zA-Z0-9]{32})"`),
 		regexp.MustCompile(`"clientId":"([a-zA-Z0-9]{32})"`),
@@ -59,7 +61,7 @@ func NewClient(opts ClientOptions) *Client {
 	}
 
 	return &Client{
-		httpClient: &http.Client{Timeout: timeout},
+		httpClient: egressproxy.NewClient("sc", timeout),
 		baseURL:    strings.TrimRight(baseURL, "/"),
 		clientID:   opts.ClientID,
 	}

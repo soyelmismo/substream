@@ -299,4 +299,3 @@ func TestServeDeezerAddAccountDoEmptyARL(t *testing.T) {
 		t.Errorf("expected 0 accounts in DB, got %d", len(accs))
 	}
 }
-

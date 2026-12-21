@@ -18,13 +18,14 @@ import (
 	"time"
 
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/internal/egressproxy"
 )
 
 const (
-	defaultQobuzAPIBaseURL   = "https://www.qobuz.com/api.json/0.2"
-	defaultQobuzAppID        = "712109809"
-	defaultQobuzAppSecret    = "589be88e4538daea11f509d29e4a23b1"
-	defaultUserAgent         = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+	defaultQobuzAPIBaseURL = "https://www.qobuz.com/api.json/0.2"
+	defaultQobuzAppID      = "712109809"
+	defaultQobuzAppSecret  = "589be88e4538daea11f509d29e4a23b1"
+	defaultUserAgent       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
 // Client interacts with Qobuz API
@@ -42,6 +43,14 @@ type Client struct {
 }
 
 // IsStreamHealthy returns false while Qobuz API is blocked (e.g. HTTP 403 WAF/IP block).
+// ResetCircuitBreaker clears any active HTTP 403 block circuit breaker (e.g. after enabling proxy).
+func (c *Client) ResetCircuitBreaker() {
+	c.mu.Lock()
+	c.blockedUntil = time.Time{}
+	c.blockReason = ""
+	c.mu.Unlock()
+}
+
 func (c *Client) IsStreamHealthy() bool {
 	c.mu.RLock()
 	blockedUntil := c.blockedUntil
@@ -150,7 +159,7 @@ func NewClient(opts ClientOptions) *Client {
 	}
 
 	return &Client{
-		httpClient:    &http.Client{Timeout: timeout},
+		httpClient:    egressproxy.NewClient("qb", timeout),
 		baseURL:       strings.TrimRight(baseURL, "/"),
 		appID:         appID,
 		appSecret:     appSecret,

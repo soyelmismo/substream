@@ -16,6 +16,7 @@ import (
 
 	"github.com/sentriz/gormstore"
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/internal/egressproxy"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/provider"
 	"go.senan.xyz/gonic/provider/amazon"
@@ -137,6 +138,10 @@ func main() {
 	}
 
 	// Multi-Provider Registry
+	// Load Gluetun/egress proxy pool and per-platform proxy toggles before initializing providers
+	egressproxy.Default().LoadFromDB(dbc.GetSetting, dbc.SetSetting)
+	log.Printf("[EGRESS-PROXY] Loaded %d proxy instance(s) from DB/defaults", len(egressproxy.Default().Proxies()))
+
 	providers := provider.NewRegistry()
 
 	// 1. Tidal Provider (self-contained mirror pool, default seeds, and auto-discovery)
