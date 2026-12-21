@@ -73,13 +73,22 @@ func (p *Provider) DownloadTrack(ctx context.Context, req provider.DownloadReque
 
 func (p *Provider) downloadViaYTDLPPipe(ctx context.Context, req provider.DownloadRequest, w io.Writer, client *http.Client) error {
 	targetURL := fmt.Sprintf("https://www.youtube.com/watch?v=%s", req.TrackID)
-	ytdlpCmd := exec.CommandContext(ctx, "yt-dlp",
+	args := []string{
 		"--no-warnings",
 		"--no-playlist",
-		"-f", "ba/b",
-		"-o", "-",
-		targetURL,
-	)
+		"--remote-components", "ejs:github",
+		"--js-runtimes", "node",
+	}
+	p.client.activeAccountMu.RLock()
+	cookieFile := p.client.activeCookieFile
+	p.client.activeAccountMu.RUnlock()
+	if cookieFile != "" {
+		args = append(args, "--cookies", cookieFile, "-f", "141/ba/b")
+	} else {
+		args = append(args, "-f", "ba/b")
+	}
+	args = append(args, "-o", "-", targetURL)
+	ytdlpCmd := exec.CommandContext(ctx, "yt-dlp", args...)
 
 	ytdlpOut, err := ytdlpCmd.StdoutPipe()
 	if err != nil {

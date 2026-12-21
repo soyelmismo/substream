@@ -34,7 +34,6 @@ ydl_free = yt_dlp.YoutubeDL({
     'format': 'ba/b',
     'remote_components': ['ejs:github'],
     'js_runtimes': {'node': {}},
-    'extractor_args': {'youtube': {'player_client': ['web_creator', 'web']}}
 })
 print('READY', flush=True)
 
@@ -55,7 +54,6 @@ for line in sys.stdin:
                 'cookiefile': cookie_file,
                 'remote_components': ['ejs:github'],
                 'js_runtimes': {'node': {}},
-                'extractor_args': {'youtube': {'player_client': ['web_creator', 'web']}}
             })
             info = ydl_auth.extract_info(f'https://www.youtube.com/watch?v={vid}', download=False)
             url = info.get('url') or ''
@@ -999,7 +997,7 @@ func (c *Client) resolveViaWorker(videoID string) (string, error) {
 		c.workerStdin = nil
 		c.workerReader = nil
 		return "", fmt.Errorf("worker stdout read: %w", err)
-	case <-time.After(8 * time.Second):
+	case <-time.After(15 * time.Second):
 		if c.workerCmd != nil && c.workerCmd.Process != nil {
 			_ = c.workerCmd.Process.Kill()
 		}
@@ -1022,7 +1020,6 @@ func (c *Client) resolveViaCLI(ctx context.Context, videoID string) (string, err
 		"--no-playlist",
 		"--remote-components", "ejs:github",
 		"--js-runtimes", "node",
-		"--extractor-args", "youtube:player_client=web_creator,web",
 	}
 
 	if cookieFile != "" {
@@ -1041,7 +1038,6 @@ func (c *Client) resolveViaCLI(ctx context.Context, videoID string) (string, err
 			"--no-playlist",
 			"--remote-components", "ejs:github",
 			"--js-runtimes", "node",
-			"--extractor-args", "youtube:player_client=web_creator,web",
 			"-f", "ba/b",
 			"-g", targetURL,
 		)

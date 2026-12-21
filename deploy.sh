@@ -26,6 +26,7 @@ QOBUZ_APP_ID="${QOBUZ_APP_ID:-${SUBSTREAM_QOBUZ_APP_ID:-}}"
 QOBUZ_APP_SECRET="${QOBUZ_APP_SECRET:-${SUBSTREAM_QOBUZ_APP_SECRET:-}}"
 SPOTIFY_SP_DC="${SPOTIFY_SP_DC:-${SUBSTREAM_SPOTIFY_SP_DC:-}}"
 SPOTIFY_WVD_PATH="${SPOTIFY_WVD_PATH:-${SUBSTREAM_SPOTIFY_WVD_PATH:-spotify.wvd}}"
+WORKER_SECRET="${WORKER_SECRET:-${SUBSTREAM_WORKER_SECRET:-}}"
 
 REMOTE="${SSH_USER}@${SERVER}"
 
@@ -96,6 +97,10 @@ set -e
 chmod +x "${PATH_REMOTE}/substream"
 
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
+EFFECTIVE_WORKER_SECRET="${WORKER_SECRET}"
+if [ -z "\$EFFECTIVE_WORKER_SECRET" ] && [ -f "\$SERVICE_FILE" ]; then
+    EFFECTIVE_WORKER_SECRET=\$(sed -n 's/^Environment="SUBSTREAM_WORKER_SECRET=\(.*\)"$/\1/p' "\$SERVICE_FILE" | head -n 1)
+fi
 
 echo "📝 Creating systemd service file..."
 cat > "\$SERVICE_FILE" << EOF
@@ -116,6 +121,7 @@ Environment="SUBSTREAM_QOBUZ_APP_ID=${QOBUZ_APP_ID}"
 Environment="SUBSTREAM_QOBUZ_APP_SECRET=${QOBUZ_APP_SECRET}"
 Environment="SUBSTREAM_SPOTIFY_SP_DC=${SPOTIFY_SP_DC}"
 Environment="SUBSTREAM_SPOTIFY_WVD_PATH=${REMOTE_WVD}"
+Environment="SUBSTREAM_WORKER_SECRET=\${EFFECTIVE_WORKER_SECRET}"
 ExecStart=${PATH_REMOTE}/substream --listen-addr="${LISTEN_ADDR}" --cert-path="cert.pem" --key-path="key.pem"
 Restart=always
 RestartSec=5
