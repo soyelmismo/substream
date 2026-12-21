@@ -38,6 +38,10 @@ func (p *Provider) ID() string {
 	return "yt"
 }
 
+func (p *Provider) IsStreamHealthy() bool {
+	return p.client.IsStreamHealthy()
+}
+
 func (p *Provider) Name() string {
 	return "YouTube Music"
 }

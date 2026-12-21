@@ -107,10 +107,37 @@ type Client struct {
 	workerStdin  io.WriteCloser
 	workerReader *bufio.Reader
 
-	// Active account / session cookies
+	// Active account / session cookies & bot-wall circuit breaker
 	activeAccountMu    sync.RWMutex
 	activeCookieFile   string
 	activeCookieHeader string
+	botBlockedUntil    time.Time
+}
+
+// IsStreamHealthy returns false while YouTube bot-wall circuit breaker is open.
+func (c *Client) IsStreamHealthy() bool {
+	c.activeAccountMu.RLock()
+	blockedUntil := c.botBlockedUntil
+	c.activeAccountMu.RUnlock()
+	return blockedUntil.IsZero() || time.Now().After(blockedUntil)
+}
+
+func (c *Client) tripBotCircuitBreaker() {
+	c.activeAccountMu.Lock()
+	defer c.activeAccountMu.Unlock()
+	now := time.Now()
+	if now.After(c.botBlockedUntil) {
+		log.Printf("[YTMUSIC] ⚠️ YouTube bot-check wall ('Sign in to confirm you're not a bot'). Stream circuit breaker open for 5m (update cookie in /admin to reset immediately).")
+	}
+	c.botBlockedUntil = now.Add(5 * time.Minute)
+}
+
+func isYouTubeBotWallError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "sign in to confirm") || strings.Contains(msg, "not a bot")
 }
 
 // NewClient creates a new YouTube Music API client
@@ -128,6 +155,7 @@ func NewClient() *Client {
 // SetActiveAccount updates the active cookie file and header for streaming & InnerTube
 func (c *Client) SetActiveAccount(cookieFileContent, cookieHeader string) {
 	c.activeAccountMu.Lock()
+	c.botBlockedUntil = time.Time{} // Clear bot-wall breaker immediately on cookie/account update
 	c.activeCookieHeader = strings.TrimSpace(cookieHeader)
 
 	if strings.TrimSpace(cookieFileContent) == "" {
@@ -1070,6 +1098,11 @@ func (c *Client) GetStreamURL(ctx context.Context, videoID string) (string, erro
 	}
 	c.streamCacheMu.RUnlock()
 
+	// 1b. Fast-fail while bot-wall circuit breaker is open (0ms)
+	if !c.IsStreamHealthy() {
+		return "", fmt.Errorf("ytmusic stream circuit breaker open (YouTube bot-check wall)")
+	}
+
 	// 2. Singleflight: de-duplicate simultaneous requests for the same videoID
 	c.inFlightMu.Lock()
 	if call, running := c.inFlight[videoID]; running {
@@ -1103,9 +1136,17 @@ func (c *Client) GetStreamURL(ctx context.Context, videoID string) (string, erro
 	t0 := time.Now()
 	streamURL, err = c.resolveViaWorker(videoID)
 	if err != nil || streamURL == "" {
+		if isYouTubeBotWallError(err) {
+			c.tripBotCircuitBreaker()
+			err = fmt.Errorf("stream resolution failed for %s (bot-check wall): %w", videoID, err)
+			return "", err
+		}
 		log.Printf("[YTMUSIC] ⚠️ Worker failed (%v), falling back to optimized CLI...", err)
 		streamURL, err = c.resolveViaCLI(ctx, videoID)
 		if err != nil {
+			if isYouTubeBotWallError(err) {
+				c.tripBotCircuitBreaker()
+			}
 			err = fmt.Errorf("stream resolution failed for %s: %w", videoID, err)
 			return "", err
 		}
