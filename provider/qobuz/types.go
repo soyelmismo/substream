@@ -73,8 +73,11 @@ type QobuzArtist struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Image struct {
-		Small string `json:"small"`
-		Large string `json:"large"`
+		Small      string `json:"small"`
+		Medium     string `json:"medium"`
+		Large      string `json:"large"`
+		Extralarge string `json:"extralarge"`
+		Mega       string `json:"mega"`
 	} `json:"image"`
 	Albums struct {
 		Items []QobuzAlbum `json:"items"`

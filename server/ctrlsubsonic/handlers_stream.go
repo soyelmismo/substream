@@ -804,7 +804,11 @@ func (c *Controller) fetchAndCacheCover(ctx context.Context, id *specid.ID, size
 		} else if c.providers != nil {
 			prov, err := c.providers.Get(id.Provider())
 			if err == nil && prov != nil {
-				coverURL = prov.GetCoverURL(id.RawID(), size)
+				coverArg := id.RawID()
+				if id.Provider() == "qb" {
+					coverArg = id.String()
+				}
+				coverURL = prov.GetCoverURL(coverArg, size)
 			}
 		}
 	case specid.Artist:
@@ -816,7 +820,11 @@ func (c *Controller) fetchAndCacheCover(ctx context.Context, id *specid.ID, size
 		} else if c.providers != nil {
 			prov, err := c.providers.Get(id.Provider())
 			if err == nil && prov != nil {
-				coverURL = prov.GetCoverURL(id.RawID(), size)
+				coverArg := id.RawID()
+				if id.Provider() == "qb" {
+					coverArg = id.String()
+				}
+				coverURL = prov.GetCoverURL(coverArg, size)
 			}
 		}
 	case specid.Track:
@@ -828,7 +836,11 @@ func (c *Controller) fetchAndCacheCover(ctx context.Context, id *specid.ID, size
 		} else if c.providers != nil {
 			prov, err := c.providers.Get(id.Provider())
 			if err == nil && prov != nil {
-				coverURL = prov.GetCoverURL(id.RawID(), size)
+				coverArg := id.RawID()
+				if id.Provider() == "qb" {
+					coverArg = id.String()
+				}
+				coverURL = prov.GetCoverURL(coverArg, size)
 			}
 		}
 	case specid.Playlist:

@@ -6,6 +6,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.senan.xyz/gonic/db"
@@ -16,8 +17,9 @@ import (
 
 // Provider implements provider.MusicProvider for Qobuz
 type Provider struct {
-	client *Client
-	worker *BackgroundWorker
+	client     *Client
+	worker     *BackgroundWorker
+	coverCache sync.Map
 }
 
 // Ensure Provider implements provider.MusicProvider and provider.ISRCResolver
@@ -108,6 +110,13 @@ func (p *Provider) trackToSpec(t *QobuzTrack) *spec.TrackChild {
 		bitrate = 4608 // 24/96 avg
 	}
 
+	if imgURL := bestAlbumImageURL(t.Album.Image.Large, t.Album.Image.Thumbnail, t.Album.Image.Small); imgURL != "" {
+		p.cacheCover("tr", rawID, imgURL)
+		if t.Album.ID != "" {
+			p.cacheCover("al", t.Album.ID, imgURL)
+		}
+	}
+
 	trackID := &specid.ID{URI: fmt.Sprintf("qb:tr:%s", rawID)}
 	albumID := &specid.ID{URI: fmt.Sprintf("qb:al:%s", albumRawID)}
 	artistID := &specid.ID{URI: fmt.Sprintf("qb:ar:%s", artistRawID)}
@@ -140,25 +149,100 @@ func (p *Provider) trackToSpec(t *QobuzTrack) *spec.TrackChild {
 	}
 }
 
+func bestAlbumImageURL(large, thumbnail, small string) string {
+	switch {
+	case large != "":
+		return large
+	case thumbnail != "":
+		return thumbnail
+	case small != "":
+		return small
+	default:
+		return ""
+	}
+}
+
+func bestArtistImageURL(a *QobuzArtist) string {
+	if a == nil {
+		return ""
+	}
+	for _, u := range []string{a.Image.Mega, a.Image.Extralarge, a.Image.Large, a.Image.Medium, a.Image.Small} {
+		if u != "" {
+			return u
+		}
+	}
+	for i := range a.Albums.Items {
+		if u := bestAlbumImageURL(a.Albums.Items[i].Image.Large, a.Albums.Items[i].Image.Thumbnail, a.Albums.Items[i].Image.Small); u != "" {
+			return u
+		}
+	}
+	return ""
+}
+
+func (p *Provider) cacheCover(kind, rawID, imgURL string) {
+	if rawID == "" || imgURL == "" {
+		return
+	}
+	if kind != "" {
+		p.coverCache.Store(kind+":"+rawID, imgURL)
+	}
+	p.coverCache.Store(rawID, imgURL)
+}
+
 func (p *Provider) albumToSpec(a *QobuzAlbum) *spec.Album {
 	if a == nil {
 		return nil
 	}
+	if imgURL := bestAlbumImageURL(a.Image.Large, a.Image.Thumbnail, a.Image.Small); imgURL != "" {
+		p.cacheCover("al", a.ID, imgURL)
+	}
+
 	albumID := &specid.ID{URI: fmt.Sprintf("qb:al:%s", a.ID)}
 	coverID := &specid.ID{URI: fmt.Sprintf("qb:al:%s", a.ID)}
 	artistRawID := strconv.FormatInt(a.Artist.ID, 10)
 	artistID := &specid.ID{URI: fmt.Sprintf("qb:ar:%s", artistRawID)}
 
+	var tracks []*spec.TrackChild
+	if len(a.Tracks.Items) > 0 {
+		tracks = make([]*spec.TrackChild, 0, len(a.Tracks.Items))
+		for i := range a.Tracks.Items {
+			trk := a.Tracks.Items[i]
+			if trk.Album.ID == "" {
+				trk.Album.ID = a.ID
+			}
+			if trk.Album.Title == "" {
+				trk.Album.Title = a.Title
+			}
+			if trk.Album.Artist.ID == 0 && a.Artist.ID != 0 {
+				trk.Album.Artist = a.Artist
+			}
+			if trk.Album.Image.Large == "" && trk.Album.Image.Thumbnail == "" && trk.Album.Image.Small == "" {
+				trk.Album.Image = a.Image
+			}
+			if trk.ReleaseDateOriginal == "" {
+				trk.ReleaseDateOriginal = a.ReleaseDateOriginal
+			}
+			tracks = append(tracks, p.trackToSpec(&trk))
+		}
+	}
+
+	trackCount := a.TracksCount
+	if trackCount == 0 && len(tracks) > 0 {
+		trackCount = len(tracks)
+	}
+
 	return &spec.Album{
 		ID:         albumID,
 		ParentID:   artistID,
 		Name:       a.Title,
+		Title:      a.Title,
 		Artist:     a.Artist.Name,
 		ArtistID:   artistID,
 		CoverID:    coverID,
-		TrackCount: a.TracksCount,
+		TrackCount: trackCount,
 		Duration:   a.Duration,
 		Year:       parseYear(a.ReleaseDateOriginal),
+		Tracks:     tracks,
 	}
 }
 
@@ -167,6 +251,9 @@ func (p *Provider) artistToSpec(a *QobuzArtist) *spec.Artist {
 		return nil
 	}
 	rawID := strconv.FormatInt(a.ID, 10)
+	if imgURL := bestArtistImageURL(a); imgURL != "" {
+		p.cacheCover("ar", rawID, imgURL)
+	}
 	id := &specid.ID{URI: fmt.Sprintf("qb:ar:%s", rawID)}
 	coverID := &specid.ID{URI: fmt.Sprintf("qb:ar:%s", rawID)}
 	return &spec.Artist{
@@ -302,11 +389,129 @@ func (p *Provider) GetStreamURL(ctx context.Context, rawID string, quality strin
 	return p.client.GetStreamURL(ctx, id, quality)
 }
 
+func parseQobuzCoverHint(coverID string) (kind, rawID string) {
+	rawID = coverID
+	switch {
+	case strings.HasPrefix(rawID, "qb:al:"):
+		return "al", strings.TrimPrefix(rawID, "qb:al:")
+	case strings.HasPrefix(rawID, "qb:ar:"):
+		return "ar", strings.TrimPrefix(rawID, "qb:ar:")
+	case strings.HasPrefix(rawID, "qb:tr:"):
+		return "tr", strings.TrimPrefix(rawID, "qb:tr:")
+	case strings.HasPrefix(rawID, "al:"):
+		return "al", strings.TrimPrefix(rawID, "al:")
+	case strings.HasPrefix(rawID, "ar:"):
+		return "ar", strings.TrimPrefix(rawID, "ar:")
+	case strings.HasPrefix(rawID, "tr:"):
+		return "tr", strings.TrimPrefix(rawID, "tr:")
+	default:
+		return "", rawID
+	}
+}
+
 func (p *Provider) GetCoverURL(coverID string, size int) string {
-	if strings.HasPrefix(coverID, "http") {
+	if coverID == "" {
+		return ""
+	}
+	if strings.HasPrefix(coverID, "http://") || strings.HasPrefix(coverID, "https://") {
 		return coverID
 	}
-	return fmt.Sprintf("https://static.qobuz.com/images/covers/%s", coverID)
+
+	kind, rawID := parseQobuzCoverHint(coverID)
+	if rawID == "" {
+		return ""
+	}
+
+	if kind != "" {
+		if val, ok := p.coverCache.Load(kind + ":" + rawID); ok {
+			return val.(string)
+		}
+	}
+	if val, ok := p.coverCache.Load(rawID); ok {
+		return val.(string)
+	}
+
+	// On-demand API fallback on cache miss (e.g. after server restart)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+
+	resolveAlbum := func() string {
+		a, err := p.client.GetAlbum(ctx, rawID)
+		if err != nil || a == nil {
+			return ""
+		}
+		imgURL := bestAlbumImageURL(a.Image.Large, a.Image.Thumbnail, a.Image.Small)
+		if imgURL != "" {
+			p.cacheCover("al", rawID, imgURL)
+		}
+		return imgURL
+	}
+
+	resolveArtist := func() string {
+		numID, err := p.parseNumericID(rawID)
+		if err != nil {
+			return ""
+		}
+		a, err := p.client.GetArtist(ctx, numID, "albums")
+		if err != nil || a == nil {
+			return ""
+		}
+		imgURL := bestArtistImageURL(a)
+		if imgURL != "" {
+			p.cacheCover("ar", rawID, imgURL)
+		}
+		return imgURL
+	}
+
+	resolveTrack := func() string {
+		numID, err := p.parseNumericID(rawID)
+		if err != nil {
+			return ""
+		}
+		t, err := p.client.GetTrack(ctx, numID)
+		if err != nil || t == nil {
+			return ""
+		}
+		imgURL := bestAlbumImageURL(t.Album.Image.Large, t.Album.Image.Thumbnail, t.Album.Image.Small)
+		if imgURL != "" {
+			p.cacheCover("tr", rawID, imgURL)
+			if t.Album.ID != "" {
+				p.cacheCover("al", t.Album.ID, imgURL)
+			}
+		}
+		return imgURL
+	}
+
+	switch kind {
+	case "al":
+		return resolveAlbum()
+	case "ar":
+		return resolveArtist()
+	case "tr":
+		return resolveTrack()
+	default:
+		// Bare rawID fallback: try album first for non-numeric or UPC-length IDs, else artist then album/track
+		_, numErr := strconv.ParseInt(rawID, 10, 64)
+		if numErr != nil || len(rawID) >= 12 {
+			if u := resolveAlbum(); u != "" {
+				return u
+			}
+			if numErr == nil {
+				if u := resolveArtist(); u != "" {
+					return u
+				}
+				return resolveTrack()
+			}
+			return ""
+		}
+		if u := resolveArtist(); u != "" {
+			return u
+		}
+		if u := resolveAlbum(); u != "" {
+			return u
+		}
+		return resolveTrack()
+	}
 }
 
 func (p *Provider) GetLyrics(ctx context.Context, rawID string) (*spec.StructuredLyrics, error) {
